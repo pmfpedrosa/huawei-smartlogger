@@ -36,6 +36,14 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component
+      - name: Install matching Home Assistant frontend
+        run: |
+          python - <<'PY'
+          from importlib.resources import files
+          import json, subprocess, sys
+          manifest = json.loads(files("homeassistant.components.frontend").joinpath("manifest.json").read_text())
+          subprocess.check_call([sys.executable, "-m", "pip", "install", *manifest["requirements"]])
+          PY
       - run: pytest -q
   windows-emulator:
     runs-on: windows-latest
