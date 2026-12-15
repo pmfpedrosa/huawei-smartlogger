@@ -34,7 +34,7 @@
       },
       "open_configuration": {
         "title": "Choose SmartLogger and Grid meter registers",
-        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. You can close this dialog after saving. If you click Submit here, this link is shown again; no selection is saved."
+        "description": "Configure {name}.\n\n<a href=\"{configuration_url}\" target=\"_blank\" rel=\"noopener\">Open register selection</a> in a new tab. Use the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. You can close this dialog after saving. If you click Submit here, this link is shown again; no selection is saved."
       }
     },
     "progress": {
@@ -57,7 +57,7 @@
     "step": {
       "open_configuration": {
         "title": "Choose SmartLogger and Grid meter registers",
-        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. You can close this dialog after saving. If you click Submit here, this link is shown again; no selection is saved."
+        "description": "Configure {name}.\n\n<a href=\"{configuration_url}\" target=\"_blank\" rel=\"noopener\">Open register selection</a> in a new tab. Use the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. You can close this dialog after saving. If you click Submit here, this link is shown again; no selection is saved."
       }
     },
     "progress": {

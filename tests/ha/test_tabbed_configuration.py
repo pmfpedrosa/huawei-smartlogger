@@ -64,7 +64,8 @@ async def test_native_form_has_translatable_link_and_submit_preserves_draft(hass
         strings = await translation.async_get_translations(hass, "en", scope, {DOMAIN})
         key = f"component.{DOMAIN}.{scope}.step.open_configuration.description"
         rendered = strings[key].format(**result["description_placeholders"])
-        assert f"](/huawei-smartlogger-config?flow_id={flow_id})" in rendered
+        assert f'href="/huawei-smartlogger-config?flow_id={flow_id}"' in rendered
+        assert 'target="_blank"' in rendered
         assert "SmartLogger and Grid meter" in rendered
         assert "Save both tabs" in rendered
         assert len(hass.config_entries.async_entries(DOMAIN)) == (scope == "options")
