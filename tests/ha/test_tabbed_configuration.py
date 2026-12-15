@@ -2,6 +2,8 @@
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
+from homeassistant.helpers import translation
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.huawei_smartlogger.const import DOMAIN
@@ -21,11 +23,11 @@ async def start_flow(hass):
         name="Plant A", host="plant-a", port=502, unit_id=0, timeout=1,
         retries=0, request_delay=0, poll_interval=30, devices=""))
     for _ in range(6):
-        if result["type"] == "external":
+        if result["type"] == "form" and result["step_id"] == "open_configuration":
             break
         await hass.async_block_till_done()
         result = await hass.config_entries.flow.async_configure(result["flow_id"])
-    assert result["type"] == "external"
+    assert result["type"] == "form" and result["step_id"] == "open_configuration"
     return result["flow_id"]
 
 
@@ -33,6 +35,42 @@ async def command(client, request_id, flow_id, action="get", **data):
     await client.send_json(dict(id=request_id, type=f"{DOMAIN}/configuration", flow_id=flow_id,
                                action=action, **data))
     return await client.receive_json()
+
+
+@pytest.mark.parametrize("scope", ["config", "options"])
+async def test_native_form_has_translatable_link_and_submit_preserves_draft(hass, scope):
+    """The native HA dialog must show a usable link for setup AND options."""
+    if scope == "options":
+        existing = MockConfigEntry(domain=DOMAIN, title="Plant A", data=dict(
+            name="Plant A", host="plant-a", unit_id=0, devices=""),
+            options={"variables": [POWER]}, unique_id="plant-a:502:0")
+        existing.add_to_hass(hass)
+    with patch("custom_components.huawei_smartlogger.gateway.Gateway.snapshot", new=readings):
+        if scope == "config":
+            flow_id = await start_flow(hass)
+            manager = hass.config_entries.flow
+        else:
+            manager = hass.config_entries.options
+            result = await manager.async_init(existing.entry_id)
+            for _ in range(6):
+                if result["type"] == "form":
+                    break
+                await hass.async_block_till_done()
+                result = await manager.async_configure(result["flow_id"])
+            flow_id = result["flow_id"]
+        result = await manager.async_configure(flow_id, {})
+        assert result["type"] == "form"
+        assert result["step_id"] == "open_configuration"  # Never reuse the cached old "variables" text.
+        strings = await translation.async_get_translations(hass, "en", scope, {DOMAIN})
+        key = f"component.{DOMAIN}.{scope}.step.open_configuration.description"
+        rendered = strings[key].format(**result["description_placeholders"])
+        assert f"](/huawei-smartlogger-config?flow_id={flow_id})" in rendered
+        assert "SmartLogger and Grid meter" in rendered
+        assert "Save both tabs" in rendered
+        assert len(hass.config_entries.async_entries(DOMAIN)) == (scope == "options")
+        if scope == "options":
+            assert existing.options == {"variables": [POWER]}
+        manager.async_abort(flow_id)
 
 
 async def test_two_tabs_meter_address_and_all_44_records_save(hass, hass_ws_client):
@@ -77,7 +115,7 @@ async def test_options_changes_meter_without_affecting_other_connection(hass, ha
     with patch("custom_components.huawei_smartlogger.gateway.Gateway.snapshot", new=readings):
         result = await hass.config_entries.options.async_init(first.entry_id)
         for _ in range(6):
-            if result["type"] == "external":
+            if result["type"] == "form" and result["step_id"] == "open_configuration":
                 break
             await hass.async_block_till_done()
             result = await hass.config_entries.options.async_configure(result["flow_id"])

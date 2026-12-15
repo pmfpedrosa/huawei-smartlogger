@@ -144,18 +144,16 @@ async def test_complete_setup_flow_with_background_scan(hass, snapshots):
     assert result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], settings())
     for _ in range(6):
-        if result["type"] == "external" and result["step_id"] == "variables":
+        if result["type"] == "form" and result["step_id"] == "open_configuration":
             break
         await hass.async_block_till_done()
         result = await hass.config_entries.flow.async_configure(result["flow_id"])
-    assert result["step_id"] == "variables"
-    assert result["type"] == "external"
-    assert "/huawei-smartlogger-config?flow_id=" in result["url"]
+    assert result["step_id"] == "open_configuration"
+    assert result["type"] == "form"
+    assert "/huawei-smartlogger-config?flow_id=" in result["description_placeholders"]["configuration_url"]
     with patch("custom_components.huawei_smartlogger.async_setup_entry", new=AsyncMock(return_value=True)):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {"panel_complete": True, "variables": [POWER, ENERGY]})
-        assert result["type"] == "external_done"
-        result = await hass.config_entries.flow.async_configure(result["flow_id"])
         await hass.async_block_till_done()
     assert result["type"] == "create_entry"
     assert result["result"].data["host"] == "logger-a"

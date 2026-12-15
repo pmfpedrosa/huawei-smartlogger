@@ -16,7 +16,7 @@ Independent project; not affiliated with Huawei or Home Assistant.
 5. Open **Settings → Devices & services → Add integration → Huawei SmartLogger**.
 
 This is a prerelease. If it is hidden by HACS, enable **Show beta versions**
-in the repository menu and select **0.2.0-beta.1**, or use the manual-install ZIP below.
+in the repository menu and select **0.2.0-beta.2**, or use the manual-install ZIP below.
 
 ## Test without a physical SmartLogger
 
@@ -66,7 +66,7 @@ Give each connection a meaningful name. Editable parameters are:
 | Polling interval | 30 s | Requested interval between updates; updates never overlap |
 | Downstream devices | empty | Optional explicit device profiles; see below |
 
-After the connection check, choose **Open website** to open the integration's
+After the connection check, choose **Open register selection** to open the integration's
 configuration screen inside Home Assistant. It has two tabs:
 
 - **SmartLogger**: plant/logger registers and any advanced device profiles.

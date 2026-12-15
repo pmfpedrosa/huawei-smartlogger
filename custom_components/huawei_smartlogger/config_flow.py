@@ -92,20 +92,24 @@ class VariableSelection:
         if self._scan_error and not isinstance(self, SmartLoggerOptionsFlow):
             next_step = "reconfigure" if self.source == "reconfigure" else "user"
         else:
-            next_step = "variables"
+            next_step = "open_configuration"
         return self.async_show_progress_done(next_step_id=next_step)
 
-    async def async_step_variables(self, user_input=None):
+    async def async_step_open_configuration(self, user_input=None):
         if user_input is not None and user_input.get("panel_complete") is True:
             self._selected = self._validate_selection(user_input.get(CONF_VARIABLES, []))
-            return self.async_external_step_done(next_step_id="save_configuration")
+            return await self._finish(list(self._selected))
         if not self.hass.data.get(DOMAIN, {}).get("panel_registered"):
             if not await async_setup_component(self.hass, DOMAIN, {}):
                 return self.async_abort(reason="panel_unavailable")
         register_flow(self.hass, self)
-        return self.async_external_step(
-            step_id="variables", url=f"/{PANEL_PATH}?flow_id={self.flow_id}",
-            description_placeholders={"name": self._settings.get("name", "SmartLogger")},
+        # A regular form renders Markdown links in both setup and options flows.
+        # Options external steps omit their descriptions, and automatic popup
+        # opening is unreliable. Use a new translation key after the old form.
+        return self.async_show_form(
+            step_id="open_configuration", data_schema=vol.Schema({}),
+            description_placeholders={"name": self._settings.get("name", "SmartLogger"),
+                                      "configuration_url": f"/{PANEL_PATH}?flow_id={self.flow_id}"},
         )
 
     def _validate_selection(self, selection):
@@ -140,15 +144,10 @@ class VariableSelection:
         if action == "save":
             manager = self.hass.config_entries.options if isinstance(self, SmartLoggerOptionsFlow) else self.hass.config_entries.flow
             result = await manager.async_configure(self.flow_id, {"panel_complete": True, CONF_VARIABLES: selection})
-            if result["type"] == "external_done":
-                result = await manager.async_configure(self.flow_id)
             if result["type"] not in ("create_entry", "abort"):
                 raise ValueError("Configuration did not finish")
             return {"saved": True}
         raise ValueError("Unknown configuration action")
-
-    async def async_step_save_configuration(self, user_input=None):
-        return await self._finish(list(self._selected or []))
 
     @callback
     def async_remove(self):

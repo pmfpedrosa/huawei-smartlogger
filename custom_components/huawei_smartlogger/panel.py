@@ -27,7 +27,7 @@ async def async_setup_panel(hass):
     websocket_api.async_register_command(hass, configuration_command)
     await panel_custom.async_register_panel(
         hass, frontend_url_path=PANEL_PATH, webcomponent_name="huawei-smartlogger-config",
-        module_url=f"{STATIC_URL}/configuration.js?v=0.2.0-beta.1", require_admin=True,
+        module_url=f"{STATIC_URL}/configuration.js?v=0.2.0-beta.2", require_admin=True,
         embed_iframe=False,
     )
     runtime["panel_registered"] = True

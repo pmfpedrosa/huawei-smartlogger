@@ -32,9 +32,9 @@
           "devices": "Optional downstream devices"
         }
       },
-      "variables": {
+      "open_configuration": {
         "title": "Choose SmartLogger and Grid meter registers",
-        "description": "Open the configuration screen for {name}. Use the SmartLogger and Grid meter tabs to choose entities. Enter the meter address on the Grid meter tab and save both tabs together."
+        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. You can close this dialog after saving. If you click Submit here, this link is shown again; no selection is saved."
       }
     },
     "progress": {
@@ -55,9 +55,9 @@
   },
   "options": {
     "step": {
-      "variables": {
+      "open_configuration": {
         "title": "Choose SmartLogger and Grid meter registers",
-        "description": "Open the configuration screen for {name}. Use the SmartLogger and Grid meter tabs to choose entities. Enter the meter address on the Grid meter tab and save both tabs together."
+        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. You can close this dialog after saving. If you click Submit here, this link is shown again; no selection is saved."
       }
     },
     "progress": {
