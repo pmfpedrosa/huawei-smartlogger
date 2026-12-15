@@ -77,7 +77,7 @@ configuration screen inside Home Assistant. It has two tabs:
 Both tables are sorted by **ascending numeric register address**. Each row shows
 register address, variable name, data type, unit, current-value snapshot/read error
 and unit ID. Select the required checkboxes, switch freely between tabs, and choose
-**Save both tabs**. Return to the original setup dialog afterward.
+**Save both tabs**. Use **Return to integrations** after saving.
 
 Use **Refresh values** to read again without losing selections. Filtering and
 Select/Clear visible operate only on the displayed tab. An empty selection is allowed.
