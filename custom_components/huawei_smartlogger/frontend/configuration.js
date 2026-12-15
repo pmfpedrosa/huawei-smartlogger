@@ -52,7 +52,7 @@ class SmartLoggerConfiguration extends HTMLElement {
           <div class="table-host"></div>
         </section>
         <p id="status" class="status" role="status" aria-live="polite">Loading configuration…</p>
-        <div class="footer"><span id="selection-count" class="muted"></span><div class="buttons"><button type="button" id="refresh">Refresh values</button><button type="button" id="save" class="primary">Save both tabs</button></div></div>
+        <div class="footer"><span id="selection-count" class="muted"></span><div class="buttons"><button type="button" id="cancel">Cancel</button><button type="button" id="refresh">Refresh values</button><button type="button" id="save" class="primary">Save both tabs</button></div></div>
         <p class="small muted">Values are a snapshot. Unsupported records show their read error and can still be selected. Unselected registers are not polled after saving.</p>
         <p id="done" hidden><a href="/config/integrations/dashboard?domain=huawei_smartlogger">Return to integrations</a></p>
       </main>`;
@@ -78,6 +78,7 @@ class SmartLoggerConfiguration extends HTMLElement {
     this.$("read-meter").addEventListener("click", () => this._read(true));
     this.$("refresh").addEventListener("click", () => this._read(false));
     this.$("save").addEventListener("click", () => this._save());
+    this.$("cancel").addEventListener("click", () => this._discard());
     this._buttons();
   }
 
@@ -92,6 +93,7 @@ class SmartLoggerConfiguration extends HTMLElement {
 
   _buttons() {
     const disabled = this._busy || !this._loaded || this._saved;
+    this.$("cancel").disabled = disabled;
     for (const id of ["read-meter", "meter-enabled", "meter-unit"]) this.$(id).disabled = disabled;
     this.$("save").disabled = disabled || this._meterDirty;
     this.$("refresh").disabled = disabled || this._meterDirty;
@@ -111,7 +113,10 @@ class SmartLoggerConfiguration extends HTMLElement {
     if (!this._flowId) { this._message("Open this screen from the integration's setup or Configure dialog.", true); return; }
     this._busy = true;
     try { this._accept(await this._rpc("get")); }
-    catch (error) { this._message(error.message || "Could not load configuration. Open Configure again.", true); }
+    catch (error) {
+      this._message(error.message || "Could not load configuration. Open Configure again.", true);
+      this.$("done").hidden = false;
+    }
     finally { this._busy = false; this._buttons(); this._renderTables(); }
   }
 
@@ -222,6 +227,17 @@ class SmartLoggerConfiguration extends HTMLElement {
       this._saved = true; this.$("done").hidden = false;
       this._message("Configuration saved. You can close this window and return to Home Assistant.");
     } catch (error) { this._message(error.message || "Could not save this configuration.", true); }
+    finally { this._busy = false; this._buttons(); this._renderTables(); }
+  }
+
+  async _discard() {
+    if (this._busy || this._saved) return;
+    this._busy = true; this._buttons();
+    try {
+      await this._rpc("discard");
+      this._saved = true; this.$("done").hidden = false;
+      this._message("Configuration cancelled. No changes were saved.");
+    } catch (error) { this._message(error.message || "Could not cancel this configuration.", true); }
     finally { this._busy = false; this._buttons(); this._renderTables(); }
   }
 }

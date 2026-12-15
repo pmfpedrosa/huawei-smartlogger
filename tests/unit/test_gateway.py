@@ -9,8 +9,9 @@ modbus = load("modbus")
 
 
 class MemoryClient:
-    def __init__(self, words=None):
+    def __init__(self, words=None, exception_code=2):
         self.words = words or {}
+        self.exception_code = exception_code
         self.calls = []
         self.offline = False
 
@@ -19,7 +20,7 @@ class MemoryClient:
         if self.offline:
             raise modbus.ModbusError("Offline")
         if any((unit, address + i) not in self.words for i in range(count)):
-            raise modbus.ModbusException(2)
+            raise modbus.ModbusException(self.exception_code)
         return [self.words[unit, address + i] for i in range(count)]
 
     async def close(self):
@@ -27,6 +28,26 @@ class MemoryClient:
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_meter_tariff_exception_03_keeps_voltage_and_total_energy(self):
+        """Reproduce meter 11: standard readings work; tariff records reject reads."""
+        variables = [v for v in catalog.build_catalog(0, "meter:11") if v.group == "meter"]
+        words = {(11, v.address + offset): 0 for v in variables for offset in range(v.count)}
+        words[11, 32261] = 23901
+        energy = 22098251
+        for offset, word in enumerate([int.from_bytes(energy.to_bytes(8, "big")[i:i + 2], "big")
+                                       for i in range(0, 8, 2)]):
+            words[11, 32341 + offset] = word
+        tariff = next(v for v in variables if v.address == 32299)
+        for offset in range(tariff.count):
+            words.pop((11, tariff.address + offset))
+        client = MemoryClient(words, exception_code=3)
+        result = await gateway.Gateway({"host": "fake"}, client).snapshot(variables)
+        self.assertEqual(result["meter:11:32260"].value, 239.01)
+        self.assertEqual(result["meter:11:32341"].value, 220982.51)
+        self.assertIsNone(result[tariff.key].value)
+        self.assertIn("0x03: Illegal data value", result[tariff.key].error)
+        self.assertIn((11, 32299, 2), client.calls)  # Retried on its own after splitting the batch.
+
     async def test_partial_register_support_keeps_neighbours(self):
         variables = [v for v in catalog.build_catalog() if v.address in (40572, 40573, 40574)]
         client = MemoryClient({(0, 40572): 12, (0, 40574): 34})

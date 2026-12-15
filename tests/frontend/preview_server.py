@@ -95,6 +95,9 @@ class Handler(BaseHTTPRequestHandler):
                 selected = data["variables"]
                 self.send({"saved": True})
                 return
+            elif data["action"] == "discard":
+                self.send({"discarded": True})
+                return
             self.send(state())
         except Exception as error:
             self.send({"error": str(error)})

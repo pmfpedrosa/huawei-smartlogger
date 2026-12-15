@@ -18,7 +18,13 @@ class ModbusException(ModbusError):
 
     def __init__(self, code: int):
         self.code = code
-        super().__init__(f"Modbus exception 0x{code:02X}")
+        meaning = {
+            1: "Illegal function", 2: "Illegal data address", 3: "Illegal data value",
+            4: "Server device failure", 5: "Acknowledge", 6: "Server device busy",
+            8: "Memory parity error", 10: "Gateway path unavailable",
+            11: "Gateway target did not respond",
+        }.get(code, "Unknown device exception")
+        super().__init__(f"Modbus exception 0x{code:02X}: {meaning}")
 
 
 class ModbusClient:

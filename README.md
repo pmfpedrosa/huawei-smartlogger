@@ -16,7 +16,7 @@ Independent project; not affiliated with Huawei or Home Assistant.
 5. Open **Settings → Devices & services → Add integration → Huawei SmartLogger**.
 
 This is a prerelease. If it is hidden by HACS, enable **Show beta versions**
-in the repository menu and select **0.2.0-beta.2**, or use the manual-install ZIP below.
+in the repository menu and select **0.2.0-beta.3**, or use the manual-install ZIP below.
 
 ## Test without a physical SmartLogger
 

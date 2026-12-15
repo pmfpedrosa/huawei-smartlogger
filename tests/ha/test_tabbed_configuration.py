@@ -1,5 +1,6 @@
 """Exercise the actual admin-only setup panel API and entity selection persistence."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -134,15 +135,20 @@ async def test_options_changes_meter_without_affecting_other_connection(hass, ha
     assert second.data["devices"] == "meter:1"
 
 
-async def test_cancelled_and_unknown_sessions_reject_access(hass, hass_ws_client):
+async def test_closed_dialog_preserves_draft_until_explicit_cancel(hass, hass_ws_client):
     with patch("custom_components.huawei_smartlogger.gateway.Gateway.snapshot", new=readings):
         flow_id = await start_flow(hass)
     hass.config_entries.flow.async_abort(flow_id)
     client = await hass_ws_client(hass)
     result = await command(client, 1, flow_id)
+    assert result["success"]
+    assert not hass.config_entries.async_entries(DOMAIN)
+    result = await command(client, 2, flow_id, "discard")
+    assert result["success"] and result["result"]["discarded"]
+    result = await command(client, 3, flow_id)
     assert not result["success"]
     assert result["error"]["code"] == "not_found"
-    result = await command(client, 2, "unrelated-flow")
+    result = await command(client, 4, "unrelated-flow")
     assert not result["success"]
 
 
@@ -169,3 +175,78 @@ async def test_invalid_meter_and_unknown_selected_variable_are_rejected(hass, ha
         assert result["error"]["code"] == "invalid_settings"
         assert not hass.config_entries.async_entries(DOMAIN)
     hass.config_entries.flow.async_abort(flow_id)
+
+
+@pytest.mark.parametrize("mode", ["setup", "options", "reconfigure"])
+async def test_read_and_save_after_original_dialog_flow_removed(hass, hass_ws_client, mode):
+    """Reproduce navigation closing HA's dialog before the panel opens."""
+    original = None
+    if mode != "setup":
+        original = MockConfigEntry(domain=DOMAIN, title="Original", data=dict(
+            name="Original", host="original", port=502, unit_id=0, devices=""),
+            options={"variables": [POWER]}, unique_id="original:502:0")
+        original.add_to_hass(hass)
+    other = MockConfigEntry(domain=DOMAIN, title="Other", data=dict(
+        name="Other", host="other", port=502, unit_id=0, devices="meter:1"),
+        options={"variables": ["meter:1:32341"]}, unique_id="other:502:0")
+    other.add_to_hass(hass)
+    with patch("custom_components.huawei_smartlogger.gateway.Gateway.snapshot", new=readings):
+        manager = hass.config_entries.flow
+        if mode == "setup":
+            flow_id = await start_flow(hass)
+        else:
+            if mode == "options":
+                manager = hass.config_entries.options
+                result = await manager.async_init(original.entry_id)
+            else:
+                result = await manager.async_init(DOMAIN, context={
+                    "source": "reconfigure", "entry_id": original.entry_id})
+                result = await manager.async_configure(result["flow_id"], dict(
+                    name="Changed", host="changed", port=502, unit_id=0, timeout=1,
+                    retries=0, request_delay=0, poll_interval=30, devices=""))
+            for _ in range(6):
+                if result["type"] == "form" and result["step_id"] == "open_configuration":
+                    break
+                await hass.async_block_till_done()
+                result = await manager.async_configure(result["flow_id"])
+            assert result["step_id"] == "open_configuration"
+            flow_id = result["flow_id"]
+        manager.async_abort(flow_id)
+        assert not any(flow["flow_id"] == flow_id for flow in manager.async_progress())
+        client = await hass_ws_client(hass)
+        result = await command(client, 1, flow_id)
+        assert result["success"]
+        result = await command(client, 2, flow_id, "read", grid_meter_enabled=True,
+                               grid_meter_unit_id=11, variables=[POWER])
+        assert result["success"]
+        assert next(row for row in result["result"]["rows"] if row["key"] == METER_TOTAL)["value"] == 12.5
+        with patch("custom_components.huawei_smartlogger.async_setup_entry", new=AsyncMock(return_value=True)):
+            result = await command(client, 3, flow_id, "save", variables=[POWER, METER_TOTAL])
+            await hass.async_block_till_done()
+        assert result["success"] and result["result"]["saved"]
+        entries = [entry for entry in hass.config_entries.async_entries(DOMAIN) if entry.entry_id != other.entry_id]
+        assert len(entries) == 1
+        saved = entries[0]
+        assert saved.options["variables"] == [POWER, METER_TOTAL]
+        if mode == "options":
+            assert saved.entry_id == original.entry_id
+            assert saved.options["devices"] == "meter:11"
+            assert saved.data["host"] == "original"
+        else:
+            assert saved.data["devices"] == "meter:11"
+            assert saved.data["host"] == ("changed" if mode == "reconfigure" else "plant-a")
+        assert other.options == {"variables": ["meter:1:32341"]}
+        result = await command(client, 4, flow_id, "save", variables=[POWER])
+        assert not result["success"] and result["error"]["code"] == "not_found"
+
+
+async def test_unused_draft_expires_without_saving(hass, hass_ws_client):
+    with patch("custom_components.huawei_smartlogger.gateway.Gateway.snapshot", new=readings), \
+            patch("custom_components.huawei_smartlogger.panel.SESSION_TIMEOUT", 0.02):
+        flow_id = await start_flow(hass)
+        hass.config_entries.flow.async_abort(flow_id)
+        await asyncio.sleep(0.05)
+    client = await hass_ws_client(hass)
+    result = await command(client, 1, flow_id)
+    assert not result["success"] and result["error"]["code"] == "not_found"
+    assert not hass.config_entries.async_entries(DOMAIN)

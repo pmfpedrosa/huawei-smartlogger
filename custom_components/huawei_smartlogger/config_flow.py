@@ -97,11 +97,13 @@ class VariableSelection:
         return self.async_show_progress_done(next_step_id=next_step)
 
     async def async_step_open_configuration(self, user_input=None):
-        if self._panel_save_requested:
-            return await self._finish(list(self._selected or []))
         if not self.hass.data.get(DOMAIN, {}).get("panel_registered"):
             if not await async_setup_component(self.hass, DOMAIN, {}):
                 return self.async_abort(reason="panel_unavailable")
+        self._panel_mode = ("options" if isinstance(self, SmartLoggerOptionsFlow)
+                            else "reconfigure" if self.source == "reconfigure" else "setup")
+        self._panel_entry_id = (self.config_entry.entry_id if self._panel_mode == "options"
+                                else self.context.get("entry_id"))
         register_flow(self.hass, self)
         # A regular form renders Markdown links in both setup and options flows.
         # Options external steps omit their descriptions, and automatic popup
@@ -142,23 +144,38 @@ class VariableSelection:
             await self._read_catalog()
             return self.panel_state()
         if action == "save":
-            manager = self.hass.config_entries.options if isinstance(self, SmartLoggerOptionsFlow) else self.hass.config_entries.flow
-            # Resume the empty native form without injecting fields into its
-            # schema. Only the authenticated panel save action sets this flag.
             self._selected = selection
             self._panel_save_requested = True
             try:
-                result = await manager.async_configure(self.flow_id)
+                # Navigation may have aborted the original native flow. Finish
+                # through a fresh managed flow using the retained server draft.
+                result = await self.hass.config_entries.flow.async_init(
+                    DOMAIN, context={"source": "user"}, data={"panel_session": self.flow_id})
             finally:
                 self._panel_save_requested = False
-            if result["type"] not in ("create_entry", "abort"):
-                raise ValueError("Configuration did not finish")
+            if result["type"] != "create_entry" and not (
+                result["type"] == "abort" and result["reason"] in ("options_successful", "reconfigure_successful")
+            ):
+                raise ValueError(f"Configuration could not be saved: {result.get('reason', 'unknown error')}")
+            self._discard_panel()
             return {"saved": True}
+        if action == "discard":
+            self._discard_panel()
+            return {"discarded": True}
         raise ValueError("Unknown configuration action")
+
+    def _discard_panel(self):
+        unregister_flow(self.hass, self)
+        manager = self.hass.config_entries.options if isinstance(self, SmartLoggerOptionsFlow) else self.hass.config_entries.flow
+        if any(flow["flow_id"] == self.flow_id for flow in manager.async_progress()):
+            manager.async_abort(self.flow_id)
 
     @callback
     def async_remove(self):
-        unregister_flow(self.hass, self)
+        """Native dialog closure must not destroy an open panel's draft.
+
+        The panel owns cleanup on save/discard or after 30 minutes of inactivity.
+        """
 
 
 class SmartLoggerConfigFlow(VariableSelection, config_entries.ConfigFlow, domain=DOMAIN):
@@ -170,7 +187,36 @@ class SmartLoggerConfigFlow(VariableSelection, config_entries.ConfigFlow, domain
         return SmartLoggerOptionsFlow()
 
     async def async_step_user(self, user_input=None):
+        if user_input is not None and "panel_session" in user_input:
+            return await self._finish_panel_session(user_input["panel_session"])
         return await self._connection(user_input, "user")
+
+    async def _finish_panel_session(self, session_id):
+        draft = self.hass.data.get(DOMAIN, {}).get("configuration_flows", {}).get(session_id)
+        if draft is None or not draft._panel_save_requested:
+            return self.async_abort(reason="panel_session_expired")
+        self._settings = dict(draft._settings)
+        selection = draft._validate_selection(list(draft._selected or []))
+        if draft._panel_mode in ("options", "reconfigure"):
+            entry = self.hass.config_entries.async_get_entry(draft._panel_entry_id)
+            if entry is None or entry.domain != DOMAIN:
+                return self.async_abort(reason="panel_session_expired")
+            if draft._panel_mode == "options":
+                self.hass.config_entries.async_update_entry(
+                    entry, options={CONF_VARIABLES: selection, "devices": self._settings.get("devices", "")})
+                return self.async_abort(reason="options_successful")
+            if any(e.entry_id != entry.entry_id and endpoint(dict(e.data)) == endpoint(self._settings)
+                   for e in self._async_current_entries()):
+                return self.async_abort(reason="already_configured")
+            self.hass.config_entries.async_update_entry(
+                entry, data=self._settings, options={CONF_VARIABLES: selection},
+                title=self._settings["name"], unique_id=endpoint(self._settings))
+            return self.async_abort(reason="reconfigure_successful")
+        await self.async_set_unique_id(endpoint(self._settings), raise_on_progress=False)
+        self._abort_if_unique_id_configured()
+        if any(endpoint(dict(e.data)) == endpoint(self._settings) for e in self._async_current_entries()):
+            return self.async_abort(reason="already_configured")
+        return await self._finish(selection)
 
     async def async_step_reconfigure(self, user_input=None):
         if self._settings is None:

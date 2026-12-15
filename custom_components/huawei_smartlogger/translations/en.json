@@ -34,7 +34,7 @@
       },
       "open_configuration": {
         "title": "Choose SmartLogger and Grid meter registers",
-        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. If you click Submit here, this link is shown again; no selection is saved."
+        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. The draft stays available when this dialog closes and expires after 30 minutes without activity. Use **Cancel** in the register screen to discard it. Clicking Submit here shows this link again."
       }
     },
     "progress": {
@@ -50,14 +50,16 @@
     "abort": {
       "already_configured": "This SmartLogger connection is already configured.",
       "reconfigure_successful": "The SmartLogger connection was updated.",
-      "panel_unavailable": "The configuration screen could not be loaded. Check the Home Assistant logs and try again."
+      "panel_unavailable": "The configuration screen could not be loaded. Check the Home Assistant logs and try again.",
+      "panel_session_expired": "This register selection session has expired. Open Configure again.",
+      "options_successful": "The SmartLogger entity selection was saved."
     }
   },
   "options": {
     "step": {
       "open_configuration": {
         "title": "Choose SmartLogger and Grid meter registers",
-        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. If you click Submit here, this link is shown again; no selection is saved."
+        "description": "[Open register selection for {name}]({configuration_url}).\n\nUse the SmartLogger and Grid meter tabs to choose entities, then click **Save both tabs** in that screen. The draft stays available when this dialog closes and expires after 30 minutes without activity. Use **Cancel** in the register screen to discard it. Clicking Submit here shows this link again."
       }
     },
     "progress": {
