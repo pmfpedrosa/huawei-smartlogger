@@ -77,7 +77,10 @@ configuration screen inside Home Assistant. It has two tabs:
 Both tables are sorted by **ascending numeric register address**. Each row shows
 register address, variable name, data type, unit, current-value snapshot/read error
 and unit ID. Select the required checkboxes, switch freely between tabs, and choose
-**Save both tabs**. Use **Return to integrations** after saving.
+**Save both tabs**. Use **Return to integrations** after saving. The register
+selection draft survives closure of the original Home Assistant dialog. **Cancel**
+on the register screen discards the draft; inactivity expires it after 30 minutes.
+Restarting Home Assistant also clears unsaved drafts.
 
 Use **Refresh values** to read again without losing selections. Filtering and
 Select/Clear visible operate only on the displayed tab. An empty selection is allowed.
@@ -86,6 +89,16 @@ All 44 meter records are selectable, including four legacy counters labelled
 “Reserved” in the manual. Meter records 16–25 are documented for DL/T 645 meters only;
 unsupported records remain visible with a read error. Read/write fields are sensors
 and do not enable Modbus writes.
+
+A Modbus exception is a rejection reported by the device. Error **0x03** means
+**Illegal data value** in the read request; it does not mean the energy reading is
+invalid. The integration retries rejected batches as smaller reads to isolate
+unsupported records, preserving working voltage, current and energy readings.
+Some meters reject the DL/T 645 tariff counters. Leave those unselected when they
+are unsupported. The main energy counters are **32341** (total), **32349**
+(negative active energy), and **32357** (positive active energy), all in kWh.
+Confirm the meter wiring and direction convention before labelling positive/negative
+as grid import/export.
 
 ## Add or remove entities later
 

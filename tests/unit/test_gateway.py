@@ -32,8 +32,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         """Reproduce meter 11: standard readings work; tariff records reject reads."""
         variables = [v for v in catalog.build_catalog(0, "meter:11") if v.group == "meter"]
         words = {(11, v.address + offset): 0 for v in variables for offset in range(v.count)}
-        words[11, 32261] = 23901
-        energy = 22098251
+        words[11, 32261] = 23050
+        energy = 5432100
         for offset, word in enumerate([int.from_bytes(energy.to_bytes(8, "big")[i:i + 2], "big")
                                        for i in range(0, 8, 2)]):
             words[11, 32341 + offset] = word
@@ -42,8 +42,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             words.pop((11, tariff.address + offset))
         client = MemoryClient(words, exception_code=3)
         result = await gateway.Gateway({"host": "fake"}, client).snapshot(variables)
-        self.assertEqual(result["meter:11:32260"].value, 239.01)
-        self.assertEqual(result["meter:11:32341"].value, 220982.51)
+        self.assertEqual(result["meter:11:32260"].value, 230.5)
+        self.assertEqual(result["meter:11:32341"].value, 54321.0)
         self.assertIsNone(result[tariff.key].value)
         self.assertIn("0x03: Illegal data value", result[tariff.key].error)
         self.assertIn((11, 32299, 2), client.calls)  # Retried on its own after splitting the batch.
