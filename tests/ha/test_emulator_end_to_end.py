@@ -8,10 +8,12 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from emulator.server import Simulation, serve_client
+from custom_components.huawei_smartlogger.catalog import build_catalog
 
 DOMAIN = "huawei_smartlogger"
 POWER = "logger:0:40525"
 ENERGY = "logger:0:40560"
+GRID_METER = [v.key for v in build_catalog(0, "meter:1") if v.group == "meter" and v.address < 65521]
 
 
 async def test_two_emulators_with_actual_home_assistant(hass, socket_enabled):
@@ -44,8 +46,8 @@ async def test_two_emulators_with_actual_home_assistant(hass, socket_enabled):
             entry = MockConfigEntry(
                 domain=DOMAIN, title=f"Emulator {index + 1}", version=1,
                 data=dict(host="127.0.0.1", name=f"Emulator {index + 1}", port=port,
-                          unit_id=0, timeout=1, retries=0, request_delay=0, poll_interval=30, devices=""),
-                options={"variables": [POWER, ENERGY]}, unique_id=f"127.0.0.1:{port}:0",
+                          unit_id=0, timeout=1, retries=0, request_delay=0, poll_interval=30, devices="meter:1"),
+                options={"variables": [POWER, ENERGY, *GRID_METER]}, unique_id=f"127.0.0.1:{port}:0",
             )
             entry.add_to_hass(hass)
             entries.append(entry)
@@ -56,6 +58,17 @@ async def test_two_emulators_with_actual_home_assistant(hass, socket_enabled):
         assert entity_ids[0] != entity_ids[1]
         assert [float(hass.states.get(key).state) for key in entity_ids] == [50, 75]
         assert all(s.requests > 0 for s in simulations)
+        assert len(GRID_METER) == 44
+        for entry in entries:
+            for variable in GRID_METER:
+                entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}:{variable}")
+                assert entity_id is not None, variable
+                sensor = hass.states.get(entity_id)
+                assert sensor is not None and sensor.state not in ("unavailable", "unknown"), variable
+                assert sensor.attributes["read_error"] is None
+            total = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}:meter:1:32341")
+            assert float(hass.states.get(total).state) == 54321
+            assert hass.states.get(total).attributes["unit_of_measurement"] == "kWh"
 
         simulations[0].update({"power_kw": 25})
         await entries[0].runtime_data.async_refresh()
