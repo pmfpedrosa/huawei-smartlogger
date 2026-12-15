@@ -111,7 +111,9 @@ async def test_cancelled_and_unknown_sessions_reject_access(hass, hass_ws_client
 async def test_read_only_user_cannot_access_configuration(hass, hass_ws_client, hass_read_only_user):
     with patch("custom_components.huawei_smartlogger.gateway.Gateway.snapshot", new=readings):
         flow_id = await start_flow(hass)
-    client = await hass_ws_client(hass, hass_read_only_user)
+    refresh_token = await hass.auth.async_create_refresh_token(hass_read_only_user)
+    access_token = hass.auth.async_create_access_token(refresh_token)
+    client = await hass_ws_client(hass, access_token)
     result = await command(client, 1, flow_id)
     assert not result["success"]
     assert result["error"]["code"] == "unauthorized"

@@ -197,7 +197,7 @@ class SmartLoggerConfiguration extends HTMLElement {
     this._count();
   }
 
-  _count() { this.$("selection-count").textContent = `${this._selected.size} entities selected across both tabs`; }
+  _count() { this.$("selection-count").textContent = `${this._selected.size} ${this._selected.size === 1 ? "entity" : "entities"} selected across both tabs`; }
 
   async _read(applyMeter) {
     if (this._busy) return;

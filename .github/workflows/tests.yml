@@ -62,3 +62,22 @@ jobs:
           path: |
             dist/SmartLoggerEmulator.exe
             dist/SmartLoggerEmulator-*-Windows-x64.zip
+  configuration-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm install --prefix tmp/browser-tools playwright@1.62.1
+      - run: ./tmp/browser-tools/node_modules/.bin/playwright install --with-deps chromium
+      - run: node tests/frontend/configuration.cjs
+        env:
+          NODE_PATH: ${{ github.workspace }}/tmp/browser-tools/node_modules
+      - uses: actions/upload-artifact@v4
+        with:
+          name: configuration-tab-previews
+          path: dist/*-tab-preview.png
