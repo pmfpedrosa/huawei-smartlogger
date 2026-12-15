@@ -20,7 +20,7 @@ def main():
         str(ROOT / "emulator/server.py"),
     ], check=True, cwd=ROOT)
     executable = ROOT / "dist/SmartLoggerEmulator.exe"
-    target = ROOT / "dist/SmartLoggerEmulator-0.1.0-Windows-x64.zip"
+    target = ROOT / "dist/SmartLoggerEmulator-0.1.1-Windows-x64.zip"
     with ZipFile(target, "w", ZIP_DEFLATED) as archive:
         archive.write(executable, executable.name)
         archive.write(ROOT / "emulator/README.md", "README.md")

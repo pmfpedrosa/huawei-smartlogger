@@ -22,7 +22,7 @@ if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components/huawei_smartlogger"))
 from catalog_data import REGISTERS  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 DEFAULT_DEVICES = "meter:1,emi:2,inverter_remap:3"
 
 
@@ -45,7 +45,8 @@ def definitions(unit_id=0, devices=DEFAULT_DEVICES):
     for group, target in targets:
         groups = (group, "public") if group in ("meter", "emi") else (group,)
         for source in REGISTERS:
-            if source["group"] not in groups or source["reserved"] or source["access"] == "WO":
+            if (source["group"] not in groups or source["access"] == "WO"
+                    or (source["reserved"] and group != "meter")):
                 continue
             row = dict(source, group=group, target=target,
                        key=f"{group}:{target}:{source['address']}", source_address=source["address"])

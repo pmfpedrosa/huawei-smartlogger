@@ -33,12 +33,8 @@
         }
       },
       "variables": {
-        "title": "Select variables",
-        "description": "{scan_status}. {count} readable variables are listed below. Labels show device / variable | register | data type | source unit | current value or error. Choose the variables to create as entities; an empty selection is allowed. To refresh the snapshot, check Refresh values and submit, then submit again with refresh unchecked to save.\n\nCommands and reserved variables (not selectable):\n{excluded}",
-        "data": {
-          "variables": "Variables to expose as entities",
-          "refresh": "Refresh values before saving"
-        }
+        "title": "Choose SmartLogger and Grid meter registers",
+        "description": "Open the configuration screen for {name}. Use the SmartLogger and Grid meter tabs to choose entities. Enter the meter address on the Grid meter tab and save both tabs together."
       }
     },
     "progress": {
@@ -47,24 +43,21 @@
     "error": {
       "cannot_connect": "Could not communicate with the SmartLogger. Check host, port, unit ID, Modbus enablement and permitted client IP.",
       "no_registers": "The device responded but no documented SmartLogger register could be read. Check unit ID, address mode and firmware.",
-      "invalid_settings": "Enter a name and host, and valid downstream profiles. Each address must be 1–247, appear only once, and not conflict with the logger's direct unit ID.",
+      "invalid_settings": "Enter a name and host, and valid downstream profiles. Each address must be 1\u2013247, appear only once, and not conflict with the logger's direct unit ID.",
       "already_configured": "This host, port and unit ID already have a connection.",
       "invalid_selection": "The variable selection contains an unknown register. Refresh and select again."
     },
     "abort": {
       "already_configured": "This SmartLogger connection is already configured.",
-      "reconfigure_successful": "The SmartLogger connection was updated."
+      "reconfigure_successful": "The SmartLogger connection was updated.",
+      "panel_unavailable": "The configuration screen could not be loaded. Check the Home Assistant logs and try again."
     }
   },
   "options": {
     "step": {
       "variables": {
-        "title": "Select variables",
-        "description": "{scan_status}. {count} readable variables are listed below. Labels show device / variable | register | data type | source unit | current value or error. Choose the variables to create as entities; an empty selection is allowed. To refresh the snapshot, check Refresh values and submit, then submit again with refresh unchecked to save.\n\nCommands and reserved variables (not selectable):\n{excluded}",
-        "data": {
-          "variables": "Variables to expose as entities",
-          "refresh": "Refresh values before saving"
-        }
+        "title": "Choose SmartLogger and Grid meter registers",
+        "description": "Open the configuration screen for {name}. Use the SmartLogger and Grid meter tabs to choose entities. Enter the meter address on the Grid meter tab and save both tabs together."
       }
     },
     "progress": {
@@ -73,7 +66,7 @@
     "error": {
       "cannot_connect": "Could not communicate with the SmartLogger. Check host, port, unit ID, Modbus enablement and permitted client IP.",
       "no_registers": "The device responded but no documented SmartLogger register could be read. Check unit ID, address mode and firmware.",
-      "invalid_settings": "Enter a name and host, and valid downstream profiles. Each address must be 1–247, appear only once, and not conflict with the logger's direct unit ID.",
+      "invalid_settings": "Enter a name and host, and valid downstream profiles. Each address must be 1\u2013247, appear only once, and not conflict with the logger's direct unit ID.",
       "already_configured": "This host, port and unit ID already have a connection.",
       "invalid_selection": "The variable selection contains an unknown register. Refresh and select again."
     }

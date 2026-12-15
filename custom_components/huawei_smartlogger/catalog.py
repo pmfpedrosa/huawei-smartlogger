@@ -24,7 +24,9 @@ class Variable:
 
     @property
     def selectable(self) -> bool:
-        return self.access != "WO" and not self.reserved
+        # Section 2.4 labels four legacy meter counters "Reserved" but still
+        # defines their types/scaling. Keep all 44 meter records selectable.
+        return self.access != "WO" and (not self.reserved or self.group == "meter")
 
 
 DEVICE_TYPES = ("meter", "emi", "inverter_remap", "emi_remap")

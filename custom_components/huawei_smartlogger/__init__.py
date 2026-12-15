@@ -8,12 +8,19 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from .catalog import selected_variables
 from .const import CONF_VARIABLES, DOMAIN
 from .coordinator import SmartLoggerCoordinator
+from .configuration import entry_settings
 
 PLATFORMS = [Platform.SENSOR]
 
 
+async def async_setup(hass, config):
+    from .panel import async_setup_panel
+    await async_setup_panel(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    variables = selected_variables(dict(entry.data), entry.options.get(CONF_VARIABLES, []))
+    variables = selected_variables(entry_settings(entry.data, entry.options), entry.options.get(CONF_VARIABLES, []))
     coordinator = SmartLoggerCoordinator(hass, entry, variables)
     try:
         await coordinator.async_config_entry_first_refresh()

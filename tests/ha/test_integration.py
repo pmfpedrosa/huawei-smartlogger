@@ -87,12 +87,12 @@ async def test_flow_selection_and_empty_selection(hass):
     flow._settings = settings()
     flow._catalog = build_catalog()
     flow._readings = {POWER: Reading(12.345, "kW")}
-    result = await flow.async_step_variables()
-    assert result["type"] == "form"
-    result = await flow.async_step_variables({"variables": [POWER], "refresh": False})
+    state = flow.panel_state()
+    assert {row["tab"] for row in state["rows"]} == {"smartlogger", "grid_meter"}
+    result = await flow._finish([POWER])
     assert result["type"] == "create_entry"
     assert result["options"] == {"variables": [POWER]}
-    empty = await flow.async_step_variables({"variables": [], "refresh": False})
+    empty = await flow._finish([])
     assert empty["options"] == {"variables": []}
 
 
@@ -118,8 +118,8 @@ async def test_options_offline_preserves_selection(hass):
         await flow._read_catalog()
     assert flow._selected == [POWER]
     assert flow._readings[POWER].error is not None
-    result = await flow.async_step_variables({"variables": [POWER], "refresh": False})
-    assert result["data"] == {"variables": [POWER]}
+    result = await flow._finish([POWER])
+    assert result["data"] == {"variables": [POWER], "devices": ""}
 
 
 async def test_reconfigure_preserves_identity_and_changes_endpoint(hass, snapshots):
@@ -144,14 +144,18 @@ async def test_complete_setup_flow_with_background_scan(hass, snapshots):
     assert result["step_id"] == "user"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], settings())
     for _ in range(6):
-        if result["type"] == "form" and result["step_id"] == "variables":
+        if result["type"] == "external" and result["step_id"] == "variables":
             break
         await hass.async_block_till_done()
         result = await hass.config_entries.flow.async_configure(result["flow_id"])
     assert result["step_id"] == "variables"
+    assert result["type"] == "external"
+    assert "/huawei-smartlogger-config?flow_id=" in result["url"]
     with patch("custom_components.huawei_smartlogger.async_setup_entry", new=AsyncMock(return_value=True)):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"variables": [POWER, ENERGY], "refresh": False})
+            result["flow_id"], {"panel_complete": True, "variables": [POWER, ENERGY]})
+        assert result["type"] == "external_done"
+        result = await hass.config_entries.flow.async_configure(result["flow_id"])
         await hass.async_block_till_done()
     assert result["type"] == "create_entry"
     assert result["result"].data["host"] == "logger-a"

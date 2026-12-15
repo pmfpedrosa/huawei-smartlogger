@@ -11,7 +11,7 @@ target = ROOT / "dist" / f"huawei-smartlogger-{manifest['version']}.zip"
 target.parent.mkdir(exist_ok=True)
 with ZipFile(target, "w", ZIP_DEFLATED) as archive:
     for path in sorted(component.rglob("*")):
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix in (".py", ".json"):
+        if path.is_file() and "__pycache__" not in path.parts and path.suffix in (".py", ".json", ".js"):
             archive.write(path, path.relative_to(ROOT).as_posix())
     for name in ("README.md", "LICENSE", "docs/REGISTERS.md"):
         archive.write(ROOT / name, name)

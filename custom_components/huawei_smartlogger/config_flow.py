@@ -8,11 +8,14 @@ except ImportError:  # Home Assistant releases before the schema-library rename.
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.setup import async_setup_component
 
 from .catalog import build_catalog
 from .const import CONF_VARIABLES, DOMAIN
-from .gateway import Gateway, Reading, selection_label
+from .gateway import Gateway, Reading
 from .modbus import ModbusError
+from .configuration import configuration_rows, entry_settings, grid_meter_settings, with_grid_meter
+from .panel import PANEL_PATH, register_flow, unregister_flow
 
 
 def connection_schema(defaults):
@@ -54,7 +57,15 @@ class VariableSelection:
         if gateway is None:
             gateway = Gateway(self._settings)
         try:
-            self._readings = await gateway.snapshot(self._catalog)
+            self._readings = {}
+            targets = sorted({(v.group, v.target) for v in self._catalog})
+            for group, target in targets:
+                variables = [v for v in self._catalog if (v.group, v.target) == (group, target)]
+                try:
+                    self._readings.update(await gateway.snapshot(variables))
+                except ModbusError:
+                    self._readings.update({v.key: Reading(None, v.unit, "Connection failed")
+                                           for v in variables if v.selectable})
             main_readings = [r for v in self._catalog if v.group == "logger" and v.selectable
                              and (r := self._readings.get(v.key)) is not None]
             self._scan_error = None if any(r.error is None for r in main_readings) else "no_registers"
@@ -85,38 +96,63 @@ class VariableSelection:
         return self.async_show_progress_done(next_step_id=next_step)
 
     async def async_step_variables(self, user_input=None):
-        selectable = [v for v in self._catalog if v.selectable]
-        allowed = {v.key for v in selectable}
-        errors = {}
-        if user_input is not None:
-            selection = user_input.get(CONF_VARIABLES, [])
-            if not set(selection) <= allowed:
-                errors["base"] = "invalid_selection"
-            else:
-                self._selected = selection
-                if user_input.get("refresh", False):
-                    return await self.async_step_scan()
-                return await self._finish(selection)
-        options = [{"value": v.key, "label": selection_label(v, (self._readings or {}).get(v.key))}
-                   for v in selectable]
-        excluded = [v for v in self._catalog if not v.selectable]
-        excluded_text = "\n".join(f"- {v.name} ({v.address}, {v.datatype}, {v.unit or 'no unit'}): "
-                                  f"{'write-only; no current value' if v.access == 'WO' else 'reserved'}"
-                                  for v in excluded)
-        return self.async_show_form(
-            step_id="variables", errors=errors,
-            data_schema=vol.Schema({
-                vol.Required(CONF_VARIABLES, default=[k for k in (self._selected or []) if k in allowed]):
-                    selector.SelectSelector(selector.SelectSelectorConfig(
-                        options=options, multiple=True, mode=selector.SelectSelectorMode.LIST)),
-                vol.Required("refresh", default=False): bool,
-            }),
-            description_placeholders={
-                "count": str(len(selectable)), "excluded": excluded_text or "None",
-                "scan_status": "Read completed" if not self._scan_error else
-                    "Connection/read failed. Existing selections are preserved; values are unavailable.",
-            },
+        if user_input is not None and user_input.get("panel_complete") is True:
+            self._selected = self._validate_selection(user_input.get(CONF_VARIABLES, []))
+            return self.async_external_step_done(next_step_id="save_configuration")
+        if not self.hass.data.get(DOMAIN, {}).get("panel_registered"):
+            if not await async_setup_component(self.hass, DOMAIN, {}):
+                return self.async_abort(reason="panel_unavailable")
+        register_flow(self.hass, self)
+        return self.async_external_step(
+            step_id="variables", url=f"/{PANEL_PATH}?flow_id={self.flow_id}",
+            description_placeholders={"name": self._settings.get("name", "SmartLogger")},
         )
+
+    def _validate_selection(self, selection):
+        allowed = {v.key for v in self._catalog if v.selectable}
+        if not isinstance(selection, list) or not all(isinstance(k, str) for k in selection) or not set(selection) <= allowed:
+            raise ValueError("Select only readable variables from this configuration")
+        return list(dict.fromkeys(selection))
+
+    def panel_state(self):
+        enabled, unit = grid_meter_settings(self._settings)
+        allowed = {v.key for v in self._catalog if v.selectable}
+        return dict(name=self._settings.get("name", "SmartLogger"),
+                    grid_meter_enabled=enabled, grid_meter_unit_id=unit,
+                    selected=[key for key in (self._selected or []) if key in allowed],
+                    rows=configuration_rows(self._settings, self._readings or {}))
+
+    async def async_panel_action(self, message):
+        action = message.get("action", "get")
+        if action == "get":
+            return self.panel_state()
+        selection = self._validate_selection(message.get(CONF_VARIABLES, list(self._selected or [])))
+        if action == "read":
+            enabled, unit = grid_meter_settings(self._settings)
+            settings = with_grid_meter(self._settings, message.get("grid_meter_enabled", enabled),
+                                       message.get("grid_meter_unit_id", unit))
+            variables = build_catalog(settings.get("unit_id", 0), settings.get("devices", ""))
+            allowed = {v.key for v in variables if v.selectable}
+            self._settings, self._catalog = settings, variables
+            self._selected = [key for key in selection if key in allowed]
+            await self._read_catalog()
+            return self.panel_state()
+        if action == "save":
+            manager = self.hass.config_entries.options if isinstance(self, SmartLoggerOptionsFlow) else self.hass.config_entries.flow
+            result = await manager.async_configure(self.flow_id, {"panel_complete": True, CONF_VARIABLES: selection})
+            if result["type"] == "external_done":
+                result = await manager.async_configure(self.flow_id)
+            if result["type"] not in ("create_entry", "abort"):
+                raise ValueError("Configuration did not finish")
+            return {"saved": True}
+        raise ValueError("Unknown configuration action")
+
+    async def async_step_save_configuration(self, user_input=None):
+        return await self._finish(list(self._selected or []))
+
+    @callback
+    def async_remove(self):
+        unregister_flow(self.hass, self)
 
 
 class SmartLoggerConfigFlow(VariableSelection, config_entries.ConfigFlow, domain=DOMAIN):
@@ -132,7 +168,8 @@ class SmartLoggerConfigFlow(VariableSelection, config_entries.ConfigFlow, domain
 
     async def async_step_reconfigure(self, user_input=None):
         if self._settings is None:
-            self._settings = dict(self._get_reconfigure_entry().data)
+            entry = self._get_reconfigure_entry()
+            self._settings = entry_settings(entry.data, entry.options)
         return await self._connection(user_input, "reconfigure")
 
     async def _connection(self, user_input, step):
@@ -178,10 +215,10 @@ class SmartLoggerConfigFlow(VariableSelection, config_entries.ConfigFlow, domain
 
 class SmartLoggerOptionsFlow(VariableSelection, config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        self._settings = dict(self.config_entry.data)
+        self._settings = entry_settings(self.config_entry.data, self.config_entry.options)
         self._catalog = build_catalog(self._settings.get("unit_id", 0), self._settings.get("devices", ""))
         self._selected = list(self.config_entry.options.get(CONF_VARIABLES, []))
         return await self.async_step_scan()
 
     async def _finish(self, selection):
-        return self.async_create_entry(title="", data={CONF_VARIABLES: selection})
+        return self.async_create_entry(title="", data={CONF_VARIABLES: selection, "devices": self._settings.get("devices", "")})

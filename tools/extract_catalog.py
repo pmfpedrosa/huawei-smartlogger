@@ -76,7 +76,7 @@ def main():
                       'Generated with tools/extract_catalog.py. Page numbers are printed pages.\n"""\n\n'
                       + "REGISTERS = " + pprint.pformat(rows, width=100, sort_dicts=False) + "\n", encoding="utf-8")
     lines = ["# Register catalogue", "", "Source: Huawei SmartLogger ModBus Interface Definitions, Issue 37 (2020-06-24).",
-             "", "Reserved and write-only registers are documented but are not selectable measurement entities.",
+             "", "Write-only commands and reserved logger fields cannot be selected. All 44 section 2.4 meter records, including legacy counters labelled Reserved, are selectable; actual support depends on the meter.",
              "Register 40742 uses mode 40741 to choose its scaling and unit. Remapped addresses are offsets.", "",
              "| Group | Variable | Address / offset | Type | Unit | Gain | Registers | Access | Source page |",
              "|---|---|---:|---|---|---:|---:|---|---:|"]

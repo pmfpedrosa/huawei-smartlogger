@@ -16,7 +16,7 @@ Independent project; not affiliated with Huawei or Home Assistant.
 5. Open **Settings → Devices & services → Add integration → Huawei SmartLogger**.
 
 This is a prerelease. If it is hidden by HACS, enable **Show beta versions**
-in the repository menu and select **0.1.0-beta.2**, or use the manual-install ZIP below.
+in the repository menu and select **0.2.0-beta.1**, or use the manual-install ZIP below.
 
 ## Test without a physical SmartLogger
 
@@ -66,22 +66,32 @@ Give each connection a meaningful name. Editable parameters are:
 | Polling interval | 30 s | Requested interval between updates; updates never overlap |
 | Downstream devices | empty | Optional explicit device profiles; see below |
 
-The integration reads a snapshot of the documented, readable registers. Each selection
-label includes **device, variable name, register address, data type, unit and current
-value or read error**. Values are snapshots, rather than continuously updating while
-the dialog is open. Choose **Refresh values** and submit to rescan while preserving
-your choices. Submit with refresh unchecked to save your entity selection.
+After the connection check, choose **Open website** to open the integration's
+configuration screen inside Home Assistant. It has two tabs:
 
-No entities are preselected. Selecting none is supported. Write-only commands and
-reserved registers are listed separately in the dialog and cannot be selected as
-measurement entities. Read/write registers can be exposed as read-only sensors.
-Unsupported readable registers remain visible with their read error and can be
-selected in anticipation of a firmware or hardware change.
+- **SmartLogger**: plant/logger registers and any advanced device profiles.
+- **Grid meter**: all **44 power-meter records from manual section 2.4**, plus five
+  public device records. Enable the meter, enter its Modbus address and choose
+  **Apply & read meter**. No `meter:N` text is required for normal meter setup.
+
+Both tables are sorted by **ascending numeric register address**. Each row shows
+register address, variable name, data type, unit, current-value snapshot/read error
+and unit ID. Select the required checkboxes, switch freely between tabs, and choose
+**Save both tabs**. Return to the original setup dialog afterward.
+
+Use **Refresh values** to read again without losing selections. Filtering and
+Select/Clear visible operate only on the displayed tab. An empty selection is allowed.
+Write-only commands and reserved logger fields are displayed but cannot be selected.
+All 44 meter records are selectable, including four legacy counters labelled
+“Reserved” in the manual. Meter records 16–25 are documented for DL/T 645 meters only;
+unsupported records remain visible with a read error. Read/write fields are sensors
+and do not enable Modbus writes.
 
 ## Add or remove entities later
 
 Open **Settings → Devices & services → Huawei SmartLogger → Configure** for the
-relevant connection. A fresh variable snapshot is read. Change the selections and save.
+relevant connection. Open the two-tab configuration screen, change selections and
+choose **Save both tabs**. The meter address can be changed directly on **Grid meter**.
 New selections create entities; deselected entities are removed from that connection's
 entity registry. Historical Recorder data is not deliberately deleted. Removing and
 re-adding an entity can lose its manually assigned name or other registry customisations.
@@ -107,7 +117,8 @@ Definitions Issue 37 (2020-06-24)**. It also includes the meter and environmenta
 instrument maps, public device registers, and documented remapped inverter/EMI values.
 Full SUN2000 inverter coverage requires its separate model-specific register document.
 
-To include downstream devices, enter comma-separated or newline-separated profiles:
+Use the **Grid meter** tab for the grid meter's address and records. Advanced downstream
+profiles can still be entered in connection settings as comma-separated or newline-separated values:
 
 ```text
 meter:1
@@ -182,4 +193,5 @@ python tools/extract_catalog.py /path/to/SmartLogger-ModBus-Interface-Definition
 ```
 
 The extractor checks all six table row counts and rejects duplicate group/address pairs.
+An independent test pins all 44 section 2.4 records, types, units, gains and register sizes.
 Review table changes against the applicable Huawei firmware documentation before release.
