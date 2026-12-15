@@ -152,9 +152,10 @@ async def test_complete_setup_flow_with_background_scan(hass, snapshots):
     assert result["type"] == "form"
     assert "/huawei-smartlogger-config?flow_id=" in result["description_placeholders"]["configuration_url"]
     with patch("custom_components.huawei_smartlogger.async_setup_entry", new=AsyncMock(return_value=True)):
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"panel_complete": True, "variables": [POWER, ENERGY]})
+        flow = hass.data[DOMAIN]["configuration_flows"][result["flow_id"]]
+        result = await flow.async_panel_action({"action": "save", "variables": [POWER, ENERGY]})
         await hass.async_block_till_done()
-    assert result["type"] == "create_entry"
-    assert result["result"].data["host"] == "logger-a"
-    assert result["result"].options["variables"] == [POWER, ENERGY]
+    assert result == {"saved": True}
+    created = hass.config_entries.async_entries(DOMAIN)[0]
+    assert created.data["host"] == "logger-a"
+    assert created.options["variables"] == [POWER, ENERGY]

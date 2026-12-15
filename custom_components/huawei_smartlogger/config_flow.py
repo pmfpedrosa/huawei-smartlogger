@@ -45,6 +45,7 @@ class VariableSelection:
     _readings = None
     _selected = None
     _settings = None
+    _panel_save_requested = False
 
     async def _read_catalog(self):
         gateway = None
@@ -96,9 +97,8 @@ class VariableSelection:
         return self.async_show_progress_done(next_step_id=next_step)
 
     async def async_step_open_configuration(self, user_input=None):
-        if user_input is not None and user_input.get("panel_complete") is True:
-            self._selected = self._validate_selection(user_input.get(CONF_VARIABLES, []))
-            return await self._finish(list(self._selected))
+        if self._panel_save_requested:
+            return await self._finish(list(self._selected or []))
         if not self.hass.data.get(DOMAIN, {}).get("panel_registered"):
             if not await async_setup_component(self.hass, DOMAIN, {}):
                 return self.async_abort(reason="panel_unavailable")
@@ -143,7 +143,14 @@ class VariableSelection:
             return self.panel_state()
         if action == "save":
             manager = self.hass.config_entries.options if isinstance(self, SmartLoggerOptionsFlow) else self.hass.config_entries.flow
-            result = await manager.async_configure(self.flow_id, {"panel_complete": True, CONF_VARIABLES: selection})
+            # Resume the empty native form without injecting fields into its
+            # schema. Only the authenticated panel save action sets this flag.
+            self._selected = selection
+            self._panel_save_requested = True
+            try:
+                result = await manager.async_configure(self.flow_id)
+            finally:
+                self._panel_save_requested = False
             if result["type"] not in ("create_entry", "abort"):
                 raise ValueError("Configuration did not finish")
             return {"saved": True}
